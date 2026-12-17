@@ -490,14 +490,15 @@ export default function EmpScheduleCalendar() {
         </div>
 
         <div style={{ background: '#fff', borderRadius: 8, padding: 16, opacity: loading ? 0.6 : 1 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', marginBottom: 8 }}>
+          {/* minmax(0,1fr)：欄寬不會被不換行的班別文字撐開，星期列跟日期列才會對齊，兩列的gap也要一致 */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6, textAlign: 'center', marginBottom: 8 }}>
             {WEEKDAYS.map((w) => (
               <div key={w} style={{ fontSize: 12, color: '#999', padding: '4px 0' }}>
                 {w}
               </div>
             ))}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
             {cells.map((cell, idx) => {
               if (cell.day === null) return <div key={`blank_${idx}`} />
               const entries = cell.dateKey ? dayMap[cell.dateKey] ?? [] : []
@@ -683,14 +684,15 @@ export default function EmpScheduleCalendar() {
           只能勾選今天起30天內的日期(含今天)
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', marginBottom: 4 }}>
+        {/* minmax(0,1fr)：欄寬不會被不換行的班別文字撐開，星期列跟日期列才會對齊，兩列的gap也要一致 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, textAlign: 'center', marginBottom: 4 }}>
           {WEEKDAYS.map((w) => (
             <div key={w} style={{ fontSize: 11, color: '#999' }}>
               {w}
             </div>
           ))}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginBottom: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, marginBottom: 8 }}>
           {quickCells.map((cell, idx) => {
             if (cell.day === null || !cell.dateKey) return <div key={`qblank_${idx}`} />
             const inRange = cell.dateKey >= quickTodayKey && cell.dateKey <= quickWindowEndKey
