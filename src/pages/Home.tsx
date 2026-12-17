@@ -254,7 +254,7 @@ export default function Home() {
 
   return (
     <Layout style={{ minHeight: '100vh', background: '#f5f6f8' }}>
-      <PageHeader title="IMC打卡平台管理端" />
+      <PageHeader title="DL派遣打卡系統管理端" />
       <div style={{ padding: 32, display: 'flex', flexDirection: 'column', gap: 24 }}>
         {!permissions ? (
           <div style={{ textAlign: 'center', padding: 40 }}>

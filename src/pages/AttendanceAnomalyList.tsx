@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Layout, Table, Tag, message } from 'antd'
+import { Button, Layout, Table, Tag, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { apiClient } from '../api/client'
 import type { AttendanceAnomalyItem, LogPage } from '../types'
@@ -59,6 +59,22 @@ export default function AttendanceAnomalyList() {
     }
   }
 
+  const [markingAll, setMarkingAll] = useState(false)
+  const markAllRead = async () => {
+    setMarkingAll(true)
+    try {
+      const res = await apiClient.post<number>('/admin/attendance-anomalies/read-all')
+      message.success(res.data > 0 ? `已將${res.data}筆標為已讀` : '沒有未讀的通知')
+      window.dispatchEvent(new Event('attendance-anomaly-read'))
+      fetchList(page, pageSize)
+    } catch (err) {
+      const axiosErr = err as { response?: { data?: string } }
+      message.error(axiosErr.response?.data ?? '標記已讀失敗')
+    } finally {
+      setMarkingAll(false)
+    }
+  }
+
   const columns: ColumnsType<AttendanceAnomalyItem> = [
     {
       title: '序號',
@@ -99,7 +115,14 @@ export default function AttendanceAnomalyList() {
 
   return (
     <Layout style={{ minHeight: '100vh', background: '#f5f6f8' }}>
-      <PageHeader title="出勤異常通知" />
+      <PageHeader
+        title="出勤異常通知"
+        actions={
+          <Button type="primary" loading={markingAll} onClick={markAllRead}>
+            全部已讀
+          </Button>
+        }
+      />
       <div style={{ padding: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
           <ResultCount count={data?.totalElements} />

@@ -274,7 +274,7 @@ export default function EmpScheduleCalendar() {
           onOk: () => submitReschedule(true),
         })
       } else {
-        message.error((axiosErr.response?.data as string) ?? '調班失敗')
+        Modal.error({ title: '調班失敗', content: (axiosErr.response?.data as string) ?? '請稍後再試' })
       }
     } finally {
       setSaving(false)
@@ -391,7 +391,7 @@ export default function EmpScheduleCalendar() {
           onOk: () => submitQuickAssign(true),
         })
       } else {
-        message.error((axiosErr.response?.data as string) ?? '快速排班失敗')
+        Modal.error({ title: '快速排班失敗', content: (axiosErr.response?.data as string) ?? '請稍後再試' })
       }
     } finally {
       setQuickSaving(false)

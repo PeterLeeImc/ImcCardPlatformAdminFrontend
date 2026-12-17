@@ -106,7 +106,7 @@ export default function Login() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f6f8' }}>
       <div style={{ width: 380, background: '#fff', borderRadius: 12, padding: 32, boxShadow: '0 1px 8px rgba(0,0,0,0.08)' }}>
-        <h2 style={{ textAlign: 'center', marginTop: 0, marginBottom: 24 }}>IMC打卡平台管理端</h2>
+        <h2 style={{ textAlign: 'center', marginTop: 0, marginBottom: 24 }}>DL派遣打卡系統管理端</h2>
         <Form form={form} layout="vertical" onFinish={onFinish}>
           <Form.Item name="employeenum" label="帳號" rules={[{ required: true, message: '請輸入帳號' }]}>
             <Input placeholder="帳號" autoComplete="username" />

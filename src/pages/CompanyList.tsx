@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, Checkbox, Layout, Modal, Space, Table, Tag, message } from 'antd'
+import { Button, Layout, Modal, Space, Table, Tabs, Tag, message } from 'antd'
 import {
   ApartmentOutlined,
   DeleteOutlined,
   EditOutlined,
+  EyeInvisibleOutlined,
   StarFilled,
   StarOutlined,
   UndoOutlined,
@@ -20,19 +21,27 @@ import ActionIcon from '../components/ActionIcon'
 import ResultCount from '../components/ResultCount'
 import PageSizeSelect from '../components/PageSizeSelect'
 
+type CompanyStatus = 'ACTIVE' | 'HIDDEN' | 'DELETED'
+
+const STATUS_TABS: { key: CompanyStatus; label: string }[] = [
+  { key: 'ACTIVE', label: '使用中' },
+  { key: 'HIDDEN', label: '已隱藏' },
+  { key: 'DELETED', label: '已刪除' },
+]
+
 export default function CompanyList() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [data, setData] = useState<LogPage<CompanyListItem>>()
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(10)
-  const [includeHidden, setIncludeHidden] = useState(false)
+  const [status, setStatus] = useState<CompanyStatus>('ACTIVE')
 
-  const fetchCompanies = useCallback(async (targetPage: number, showHidden: boolean, size: number) => {
+  const fetchCompanies = useCallback(async (targetPage: number, targetStatus: CompanyStatus, size: number) => {
     setLoading(true)
     try {
       const res = await apiClient.get<LogPage<CompanyListItem>>('/admin/companies', {
-        params: { page: targetPage, size, includeHidden: showHidden },
+        params: { page: targetPage, size, status: targetStatus },
       })
       setData(res.data)
     } catch (err) {
@@ -44,8 +53,8 @@ export default function CompanyList() {
   }, [])
 
   useEffect(() => {
-    fetchCompanies(page, includeHidden, pageSize)
-  }, [page, includeHidden, pageSize, fetchCompanies])
+    fetchCompanies(page, status, pageSize)
+  }, [page, status, pageSize, fetchCompanies])
 
   const handleSetTemplate = (record: CompanyListItem) => {
     Modal.confirm({
@@ -63,7 +72,7 @@ export default function CompanyList() {
         try {
           await apiClient.post(`/admin/companies/${record.id}/set-template`)
           message.success('已設為樣板客戶')
-          fetchCompanies(page, includeHidden, pageSize)
+          fetchCompanies(page, status, pageSize)
         } catch (err) {
           const axiosErr = err as { response?: { data?: string } }
           message.error(axiosErr.response?.data ?? '設定失敗')
@@ -80,7 +89,7 @@ export default function CompanyList() {
         try {
           await apiClient.post(`/admin/companies/${record.id}/unset-template`)
           message.success('已取消樣板客戶標記')
-          fetchCompanies(page, includeHidden, pageSize)
+          fetchCompanies(page, status, pageSize)
         } catch (err) {
           const axiosErr = err as { response?: { data?: string } }
           message.error(axiosErr.response?.data ?? '設定失敗')
@@ -89,42 +98,65 @@ export default function CompanyList() {
     })
   }
 
-  const handleDelete = (record: CompanyListItem) => {
+  /** 移走或還原後，如果這一頁已經沒有資料就退回前一頁。 */
+  const reloadAfterMove = () => {
+    if (page > 0 && data?.content.length === 1) {
+      setPage(page - 1)
+    } else {
+      fetchCompanies(page, status, pageSize)
+    }
+  }
+
+  const confirmMove = (
+    record: CompanyListItem,
+    action: string,
+    hint: string,
+    request: () => Promise<unknown>,
+    danger = false,
+  ) => {
     Modal.confirm({
-      title: '確定要刪除這家客戶？',
-      content: isAdvisorRole()
-        ? `客戶編號：${record.companyNum}，刪除後系統管理者/系統使用者可以還原。`
-        : `客戶編號：${record.companyNum}`,
-      okType: 'danger',
+      title: `確定要${action}這家客戶？`,
+      content: (
+        <>
+          客戶：{record.companyNum} {record.chName}
+          <br />
+          {hint}
+        </>
+      ),
+      okType: danger ? 'danger' : 'primary',
       onOk: async () => {
         try {
-          await apiClient.delete(`/admin/companies/${record.id}`)
-          message.success('刪除成功')
-          fetchCompanies(page, includeHidden, pageSize)
+          await request()
+          message.success(`已${action}`)
+          reloadAfterMove()
         } catch (err) {
           const axiosErr = err as { response?: { data?: string } }
-          message.error(axiosErr.response?.data ?? '刪除失敗')
+          message.error(axiosErr.response?.data ?? `${action}失敗`)
         }
       },
     })
   }
 
-  const handleRestore = (record: CompanyListItem) => {
-    Modal.confirm({
-      title: '確定要還原這家客戶？',
-      content: `客戶編號：${record.companyNum}`,
-      onOk: async () => {
-        try {
-          await apiClient.post(`/admin/companies/${record.id}/restore`)
-          message.success('已還原')
-          fetchCompanies(page, includeHidden, pageSize)
-        } catch (err) {
-          const axiosErr = err as { response?: { data?: string } }
-          message.error(axiosErr.response?.data ?? '還原失敗')
-        }
-      },
-    })
-  }
+  const handleHide = (record: CompanyListItem) =>
+    confirmMove(record, '隱藏', '會移到「已隱藏」頁，您可以隨時取消隱藏。底下的個案和員工不受影響。', () =>
+      apiClient.post(`/admin/companies/${record.id}/hide`),
+    )
+
+  const handleDelete = (record: CompanyListItem) =>
+    confirmMove(
+      record,
+      '刪除',
+      '會移到「已刪除」頁，您可以隨時取消刪除。底下的個案和員工不受影響，員工仍可打卡。',
+      () => apiClient.delete(`/admin/companies/${record.id}`),
+      true,
+    )
+
+  const restoreLabel = status === 'DELETED' ? '取消刪除' : '取消隱藏'
+
+  const handleRestore = (record: CompanyListItem) =>
+    confirmMove(record, restoreLabel, '會回到「使用中」頁。', () =>
+      apiClient.post(`/admin/companies/${record.id}/restore`),
+    )
 
   const columns: ColumnsType<CompanyListItem> = [
     {
@@ -154,11 +186,6 @@ export default function CompanyList() {
           {record.template && (
             <Tag color="gold" style={{ marginLeft: 8 }}>
               樣板客戶
-            </Tag>
-          )}
-          {record.hidden && (
-            <Tag color="default" style={{ marginLeft: 8 }}>
-              已隱藏
             </Tag>
           )}
         </>
@@ -204,13 +231,28 @@ export default function CompanyList() {
       render: (v: string | null) => v ?? '-',
       sorter: (a, b) => compareStrings(a.descr, b.descr),
     },
+    ...(status === 'ACTIVE'
+      ? []
+      : [
+          {
+            title: status === 'DELETED' ? '刪除者' : '隱藏者',
+            dataIndex: 'hiddenBy',
+            key: 'hiddenBy',
+            render: (v: string | null) => v || '-',
+          },
+        ]),
     {
       title: '操作',
       key: 'action',
       render: (_, record) =>
         record.hidden ? (
           <Space size="small">
-            <ActionIcon title="還原" icon={<UndoOutlined />} onClick={() => handleRestore(record)} />
+            <ActionIcon
+              title={restoreLabel}
+              icon={<UndoOutlined />}
+              disabled={!record.restorable}
+              onClick={() => handleRestore(record)}
+            />
           </Space>
         ) : (
           <Space size="small">
@@ -231,6 +273,12 @@ export default function CompanyList() {
               ) : (
                 <ActionIcon title="設為樣板" icon={<StarOutlined />} onClick={() => handleSetTemplate(record)} />
               ))}
+            <ActionIcon
+              title="隱藏"
+              icon={<EyeInvisibleOutlined />}
+              disabled={!record.editable}
+              onClick={() => handleHide(record)}
+            />
             <ActionIcon
               title="刪除"
               icon={<DeleteOutlined />}
@@ -254,20 +302,16 @@ export default function CompanyList() {
         }
       />
       <div style={{ padding: 24 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, gap: 8, flexWrap: 'wrap' }}>
-          {!isAdvisorRole() ? (
-            <Checkbox
-              checked={includeHidden}
-              onChange={(e) => {
-                setIncludeHidden(e.target.checked)
-                setPage(0)
-              }}
-            >
-              顯示已隱藏項目
-            </Checkbox>
-          ) : (
-            <span />
-          )}
+        <Tabs
+          activeKey={status}
+          items={STATUS_TABS}
+          onChange={(key) => {
+            setData(undefined)
+            setStatus(key as CompanyStatus)
+            setPage(0)
+          }}
+        />
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
           <Space>
             <ResultCount count={data?.totalElements} />
             <PageSizeSelect

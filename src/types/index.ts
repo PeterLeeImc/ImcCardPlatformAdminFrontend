@@ -187,11 +187,15 @@ export interface CompanyListItem {
   gpsRadiusMeters: number | null
   /** 樣板客戶：全系統同一時間只會有一家，見CompanyController.setTemplate()。 */
   template: boolean
-  /** 顧問角色刪除只是隱藏(軟刪除)，系統管理者/系統使用者可以還原或真的刪除。 */
+  /** 已隱藏或已刪除，兩種都可以還原，見CompanyController.moveOut()。 */
   hidden: boolean
   descr: string | null
   /** 目前登入者能不能編輯/刪除這家客戶：顧問角色看得到全部客戶，但只有資料範圍內的才能編輯/刪除。 */
   editable: boolean
+  /** 隱藏/刪除這家客戶的人，使用中的客戶是null。 */
+  hiddenBy: string | null
+  /** 目前登入者能不能還原：隱藏/刪除的本人，或系統管理者/系統使用者。 */
+  restorable: boolean
 }
 
 export interface CompanyDetail {
