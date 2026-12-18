@@ -144,6 +144,23 @@ export default function EmpDayCardList() {
         ),
     },
     {
+      title: '距離',
+      key: 'distance',
+      render: (_, p) => (p.distanceMeters == null ? '-' : `${Math.round(p.distanceMeters)} 公尺`),
+    },
+    {
+      title: '定位誤差',
+      key: 'accuracy',
+      render: (_, p) =>
+        p.accuracyMeters == null ? (
+          '-'
+        ) : (
+          <span style={{ color: p.accuracyMeters > 100 ? '#d46b08' : undefined }}>
+            約 {Math.round(p.accuracyMeters)} 公尺
+          </span>
+        ),
+    },
+    {
       title: '大約位置',
       key: 'approx',
       render: (_, p) => <ApproxLocationLink latitude={p.latitude} longitude={p.longitude} />,
@@ -341,7 +358,7 @@ export default function EmpDayCardList() {
         open={!!punchModal}
         onCancel={() => setPunchModal(undefined)}
         footer={null}
-        width={640}
+        width={800}
         destroyOnHidden
       >
         <Table

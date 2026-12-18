@@ -580,6 +580,10 @@ export interface EmpDayPunch {
   locationValid: boolean | null
   /** true=補卡核准後補登的紀錄(沒有定位)。 */
   correction: boolean
+  /** 離最近工作地點的距離(公尺)。 */
+  distanceMeters: number | null
+  /** 打卡當下手機回報的定位誤差(公尺)，舊資料為null。 */
+  accuracyMeters: number | null
 }
 
 // 員工每日請假 / 員工每日加班 / 簽核代理人維護
