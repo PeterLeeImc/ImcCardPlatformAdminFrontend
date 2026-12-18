@@ -208,7 +208,7 @@ export default function HolidayList() {
               匯出範本／現況資料
             </Button>
             <Upload
-              accept=".xlsx"
+              accept=".xls,.xlsx"
               maxCount={1}
               beforeUpload={(f) => {
                 setFile(f)
