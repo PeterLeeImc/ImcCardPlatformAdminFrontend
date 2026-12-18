@@ -25,6 +25,53 @@ function dotIcon(color: string) {
 const savedIcon = dotIcon('#1677ff')
 const pendingIcon = dotIcon('#ff4d4f')
 
+/**
+ * Google 地圖取得座標的小圖說明：純 SVG(不依賴外部圖檔，避免打包路徑失效)，畫出對地點按右鍵後
+ * 跳出的選單，最上面那一列就是經緯度，點一下會複製，再貼回上面的欄位。
+ */
+function GoogleMapHint() {
+  return (
+    <div
+      style={{
+        marginTop: 8,
+        padding: 12,
+        background: '#fafafa',
+        border: '1px solid #eee',
+        borderRadius: 6,
+        display: 'flex',
+        gap: 16,
+        alignItems: 'center',
+        flexWrap: 'wrap',
+      }}
+    >
+      <svg width="220" height="150" viewBox="0 0 220 150" style={{ flexShrink: 0 }}>
+        <rect x="0" y="0" width="220" height="150" rx="4" fill="#e8ede9" />
+        <path d="M0 95 L60 70 L120 100 L220 60 L220 150 L0 150 Z" fill="#cfe0cf" />
+        <path d="M0 40 L220 30" stroke="#f4d29c" strokeWidth="6" fill="none" />
+        <path d="M70 0 L120 150" stroke="#fff" strokeWidth="5" fill="none" />
+        {/* 地點大頭針 */}
+        <path d="M60 58 C60 50 72 50 72 58 C72 64 66 72 66 72 C66 72 60 64 60 58 Z" fill="#ea4335" />
+        <circle cx="66" cy="58" r="2.5" fill="#fff" />
+        {/* 右鍵選單 */}
+        <rect x="66" y="60" width="140" height="82" rx="4" fill="#fff" stroke="#dadce0" />
+        <rect x="66" y="60" width="140" height="22" rx="4" fill="#e8f0fe" />
+        <text x="76" y="75" fontSize="11" fill="#1a73e8" fontWeight="bold">25.047675, 121.517055</text>
+        <text x="76" y="97" fontSize="10" fill="#5f6368">這是哪裡？</text>
+        <text x="76" y="113" fontSize="10" fill="#5f6368">附近的地點</text>
+        <text x="76" y="129" fontSize="10" fill="#5f6368">列印</text>
+        <text x="150" y="56" fontSize="9" fill="#ea4335">點這一列會複製座標</text>
+      </svg>
+      <div style={{ fontSize: 13, color: '#555', lineHeight: 1.9 }}>
+        <div style={{ fontWeight: 600, marginBottom: 4 }}>怎麼從 Google 地圖取得座標</div>
+        <div>1. 打開 Google 地圖，找到要設定的地點。</div>
+        <div>2. 在地點上按滑鼠右鍵(手機長按)。</div>
+        <div>3. 點選單最上面那一列數字(經緯度)，會自動複製。</div>
+        <div>4. 貼到上面的「貼上經緯度」欄位，按「貼上定位」。</div>
+      </div>
+    </div>
+  )
+}
+
 interface CompanyFormValues {
   companyNum: string
   chName: string
@@ -89,6 +136,7 @@ export default function CompanyForm() {
   const [savedPosition, setSavedPosition] = useState<[number, number] | null>(null)
   const [pendingPosition, setPendingPosition] = useState<[number, number] | null>(null)
   const [approxLocation, setApproxLocation] = useState<string>()
+  const [coordInput, setCoordInput] = useState('')
   const [detail, setDetail] = useState<CompanyDetail>()
   const [customerSerial, setCustomerSerial] = useState('')
   const [customerLookupLoading, setCustomerLookupLoading] = useState(false)
@@ -132,10 +180,29 @@ export default function CompanyForm() {
     reverseGeocode(savedPosition[0], savedPosition[1]).then((result) => setApproxLocation(result ?? undefined))
   }, [savedPosition])
 
+  // 貼上從 Google 地圖複製的經緯度(格式例如 25.047675, 121.517055)，解析後標成待套用的紅點，
+  // 跟地圖點選走同一套「先暫存、按套用才真的寫入」流程。
+  const applyCoordInput = () => {
+    const m = coordInput.trim().match(/^\s*(-?\d+(?:\.\d+)?)[\s,，]+(-?\d+(?:\.\d+)?)\s*$/)
+    if (!m) {
+      message.warning('格式不對，請貼上像「25.047675, 121.517055」這樣的經緯度(緯度在前、經度在後)')
+      return
+    }
+    const lat = parseFloat(m[1])
+    const lng = parseFloat(m[2])
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      message.warning('經緯度超出範圍(緯度 -90~90、經度 -180~180)，請確認是否貼反了')
+      return
+    }
+    setPendingPosition([lat, lng])
+    message.success('已在地圖上標出位置(紅點)，確認後按「套用地圖座標」才會儲存')
+  }
+
   const applyPendingPosition = () => {
     if (pendingPosition) {
       setSavedPosition(pendingPosition)
       setPendingPosition(null)
+      setCoordInput('')
     }
   }
 
@@ -320,8 +387,26 @@ export default function CompanyForm() {
               />
             </Form.Item>
             <Form.Item label="打卡地點座標">
+              <div style={{ marginBottom: 8 }}>
+                <div style={{ fontSize: 13, color: '#666', marginBottom: 6 }}>
+                  貼上經緯度：把從 Google 地圖複製的座標貼進來(緯度在前、經度在後)，比地址轉座標準。
+                </div>
+                <Space.Compact style={{ width: '100%', maxWidth: 420 }}>
+                  <Input
+                    value={coordInput}
+                    onChange={(e) => setCoordInput(e.target.value)}
+                    onPressEnter={applyCoordInput}
+                    placeholder="例如 25.047675, 121.517055"
+                    allowClear
+                  />
+                  <Button type="primary" onClick={applyCoordInput}>
+                    貼上定位
+                  </Button>
+                </Space.Compact>
+                <GoogleMapHint />
+              </div>
               <div style={{ marginBottom: 8, fontSize: 13, color: '#666' }}>
-                在地圖上點選要設定的位置(紅點)，確認無誤後按「套用地圖座標」(藍點)才會真的儲存。
+                或在地圖上點選要設定的位置(紅點)，確認無誤後按「套用地圖座標」(藍點)才會真的儲存。
                 {savedPosition && (
                   <span>
                     　目前座標：{savedPosition[0].toFixed(6)}, {savedPosition[1].toFixed(6)}
